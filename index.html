@@ -102,6 +102,15 @@
         .replace(/"/g, '&quot;');
     }
 
+    function pickField(item, keys) {
+      for (const k of keys) {
+        if (item && item[k] !== undefined && item[k] !== null && String(item[k]).trim() !== '') {
+          return item[k];
+        }
+      }
+      return '';
+    }
+
     function formatPrice(val) {
       if (val === null || val === undefined || val === '') return '—';
       const cleaned = String(val).replace(/[^\d.-]/g, '');
@@ -115,10 +124,7 @@
     function render() {
       const q = searchInput.value.trim().toLowerCase();
       const filtered = q
-        ? allRows.filter(item =>
-            String(item.name || item.title || '').toLowerCase().includes(q) ||
-            String(item.shopName || item.shop || '').toLowerCase().includes(q)
-          )
+        ? allRows.filter(item => JSON.stringify(item).toLowerCase().includes(q))
         : allRows;
 
       stats.textContent = `نمایش ${filtered.length.toLocaleString('fa-IR')} از ${allRows.length.toLocaleString('fa-IR')} مورد`;
@@ -129,11 +135,16 @@
       }
 
       app.innerHTML = filtered.map(item => {
-        const name = escapeHtml(item.name || item.title || 'بدون نام');
-        const price = formatPrice(item.price ?? item.minPrice);
-        const shop = escapeHtml(item.shopName || item.shop || '—');
-        const rawUrl = String(item.url || item.link || '').trim();
+        const name = escapeHtml(pickField(item, ['name', 'title', 'product', 'productName', 'نام', 'عنوان', 'محصول']) || 'بدون نام');
+        const rawPrice = pickField(item, ['price', 'minPrice', 'min_price', 'currentPrice', 'قیمت', 'کمترین قیمت']);
+        const price = formatPrice(rawPrice);
+        const shop = escapeHtml(pickField(item, ['shopName', 'shop', 'seller', 'store', 'فروشگاه', 'فروشنده']) || '—');
+        const rawUrl = String(pickField(item, ['url', 'link', 'torobUrl', 'لینک']) || '').trim();
         const safeUrl = /^https?:\/\//i.test(rawUrl) ? escapeHtml(rawUrl) : '';
+
+        const extraEntries = Object.entries(item || {})
+          .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
+          .slice(0, 6);
 
         return `
           <div class="card">
@@ -143,6 +154,10 @@
               <span>فروشگاه: ${shop}</span>
               ${safeUrl ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">مشاهده لینک</a>` : ''}
             </div>
+            <details style="margin-top:8px;">
+              <summary style="cursor:pointer;font-size:12px;color:#6b7280;">مشاهده فیلدهای خام</summary>
+              <pre style="direction:ltr;text-align:left;font-size:11px;overflow:auto;margin:6px 0 0;">${escapeHtml(JSON.stringify(Object.fromEntries(extraEntries), null, 2))}</pre>
+            </details>
           </div>
         `;
       }).join('');
@@ -160,7 +175,7 @@
           throw new Error(json.message || 'خطا در پاسخ API');
         }
 
-        const rows = Array.isArray(json) ? json : (json.data || json.items || []);
+        const rows = Array.isArray(json) ? json : (json.data || json.items || json.rows || []);
         allRows = Array.isArray(rows) ? rows : [];
         render();
       } catch (err) {
