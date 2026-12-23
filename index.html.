@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>داشبورد قیمت‌ها</title>
+  <style>
+    body { font-family: sans-serif; background: #f6f7f9; margin: 0; padding: 20px; }
+    .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .title { font-weight: 700; margin-bottom: 6px; }
+    .meta { color: #555; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>لیست محصولات</h2>
+  <div id="app">در حال دریافت اطلاعات...</div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxya4kX2MwISEfOiK-PGkr-jAwCoXD8u8EQdASSLjjR048n0685xBrF1Cgam2YLyM4nBw/exec';
+    const app = document.getElementById('app');
+
+    fetch(API_URL)
+      .then(res => res.json())
+      .then(json => {
+        if (json.status !== 'ok') throw new Error(json.message || 'خطا در API');
+        const rows = json.data || [];
+        if (!rows.length) {
+          app.textContent = 'هیچ داده‌ای ثبت نشده است.';
+          return;
+        }
+        app.innerHTML = rows.map(item => `
+          <div class="card">
+            <div class="title">${item.name || 'بدون نام'}</div>
+            <div class="meta">قیمت: ${item.price || '—'} | فروشگاه: ${item.shopName || '—'}</div>
+            <div class="meta"><a href="${item.url}" target="_blank" rel="noopener">لینک محصول</a></div>
+          </div>
+        `).join('');
+      })
+      .catch(err => {
+        app.textContent = 'خطا در بارگذاری: ' + err.message;
+      });
+  </script>
+</body>
+</html>
