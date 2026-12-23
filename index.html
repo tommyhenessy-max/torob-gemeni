@@ -21,7 +21,7 @@
       margin: 0;
       padding: 18px;
     }
-    .wrap { max-width: 900px; margin: 0 auto; }
+    .wrap { max-width: 920px; margin: 0 auto; }
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -44,4 +44,132 @@
     button {
       border: 0;
       background: var(--accent);
-      color: #
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .stats { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+    .title { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+    .meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .price { color: var(--text); font-weight: 700; }
+    a { color: var(--accent); text-decoration: none; font-size: 13px; }
+    .error {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>داشبورد قیمت‌ها</h1>
+      <div class="controls">
+        <input id="search" type="search" placeholder="جستجو در نام یا فروشگاه..." oninput="render()" />
+        <button type="button" onclick="loadData()">بروزرسانی</button>
+      </div>
+    </div>
+    <div id="stats" class="stats">در حال آماده‌سازی...</div>
+    <div id="app">در حال دریافت اطلاعات...</div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxya4kX2MwISEfOiK-PGkr-jAwCoXD8u8EQdASSLjjR048n0685xBrF1Cgam2YLyM4nBw/exec';
+    const app = document.getElementById('app');
+    const stats = document.getElementById('stats');
+    const searchInput = document.getElementById('search');
+    let allRows = [];
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatPrice(val) {
+      if (val === null || val === undefined || val === '') return '—';
+      const cleaned = String(val).replace(/[^\d.-]/g, '');
+      const num = Number(cleaned);
+      if (Number.isFinite(num) && num > 0) {
+        return num.toLocaleString('fa-IR') + ' تومان';
+      }
+      return escapeHtml(val);
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = q
+        ? allRows.filter(item =>
+            String(item.name || item.title || '').toLowerCase().includes(q) ||
+            String(item.shopName || item.shop || '').toLowerCase().includes(q)
+          )
+        : allRows;
+
+      stats.textContent = `نمایش ${filtered.length.toLocaleString('fa-IR')} از ${allRows.length.toLocaleString('fa-IR')} مورد`;
+
+      if (!filtered.length) {
+        app.textContent = 'موردی برای نمایش پیدا نشد.';
+        return;
+      }
+
+      app.innerHTML = filtered.map(item => {
+        const name = escapeHtml(item.name || item.title || 'بدون نام');
+        const price = formatPrice(item.price ?? item.minPrice);
+        const shop = escapeHtml(item.shopName || item.shop || '—');
+        const rawUrl = String(item.url || item.link || '').trim();
+        const safeUrl = /^https?:\/\//i.test(rawUrl) ? escapeHtml(rawUrl) : '';
+
+        return `
+          <div class="card">
+            <div class="title">${name}</div>
+            <div class="meta">
+              <span class="price">قیمت: ${price}</span>
+              <span>فروشگاه: ${shop}</span>
+              ${safeUrl ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">مشاهده لینک</a>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadData() {
+      app.textContent = 'در حال دریافت اطلاعات...';
+      stats.textContent = 'در حال اتصال به API...';
+      try {
+        const res = await fetch(`${API_URL}?_=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+
+        if (json && json.status && json.status !== 'ok') {
+          throw new Error(json.message || 'خطا در پاسخ API');
+        }
+
+        const rows = Array.isArray(json) ? json : (json.data || json.items || []);
+        allRows = Array.isArray(rows) ? rows : [];
+        render();
+      } catch (err) {
+        stats.textContent = 'خطا در دریافت داده';
+        app.innerHTML = `<div class="error">خطا در بارگذاری: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
